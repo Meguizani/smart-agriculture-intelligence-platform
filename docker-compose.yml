@@ -1,0 +1,90 @@
+
+services:
+  # PostgreSQL avec extension PostGIS
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: saip-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-saip}
+      POSTGRES_USER: ${POSTGRES_USER:-saip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-saip} -d ${POSTGRES_DB:-saip}
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Stockage objet compatible S3 : SeaweedFS
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: saip-storage
+    restart: unless-stopped
+    command: mini -dir=/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      S3_BUCKET: ${S3_BUCKET:-saip-raw}
+    ports:
+      - "8333:8333"
+    volumes:
+      - seaweed_data:/data
+
+  # Redis pour les tâches et traitements asynchrones
+  redis:
+    image: redis:7-alpine
+    container_name: saip-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API Backend FastAPI
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: saip-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-saip}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-saip}
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      S3_BUCKET: ${S3_BUCKET:-saip-raw}
+      MTC_CHECKPOINT_PATH: /models/density_empty_005_best.pth
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - ./checkpoints/mtc_uav/density_empty_005:/models:ro
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  postgres_data:
+  seaweed_data:
+  redis_data:
+

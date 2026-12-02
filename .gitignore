@@ -1,0 +1,74 @@
+# Secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+.venv-*/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node.js
+node_modules/
+frontend/dist/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# ML checkpoints
+*.pth
+*.pt
+*.onnx
+*.weights
+*.h5
+*.keras
+checkpoints/*
+!checkpoints/README.md
+
+# Datasets
+data/*
+!data/README.md
+*.zip
+
+# Third-party repositories (document separately)
+third_party/*
+!third_party/README.md
+
+# Generated results and reports
+results/
+reports/*
+!reports/README.md
+
+# Databases and logs
+*.sqlite
+*.sqlite3
+*.db
+*.log
+logs/
+tmp/
+temp/
+
+# Python environments and caches
+.venv-ml/
+.cache/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary backup files
+*.bak
+*.backup
+*.bak*
